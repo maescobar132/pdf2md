@@ -16,6 +16,13 @@ Usage (via wrapper):
   pdf2md paper.pdf                 -> paper.md next to it
   pdf2md --no-images slides.pptx   -> slides.md, images removed (non-PDF only)
   pdf2md --no-images *.pdf docs/   -> batch; directories are recursed
+  pdf2md --page-breaks book.pdf    -> pages separated by a form feed (\f), not "\n"
+  pdf2md -h | --help               -> this help
+
+Directories are recursed for the supported extensions only. A file named
+explicitly with another extension (e.g. .xml) is still tried with markitdown,
+with a warning. Default PDF output joins pages with "\n", so page boundaries
+are lost; --page-breaks keeps them (one \f between consecutive pages).
 """
 from __future__ import annotations
 
@@ -39,19 +46,19 @@ def strip_images(md: str) -> str:
     return re.sub(r"\n{4,}", "\n\n\n", md)
 
 
-def pdf_to_text(path: Path) -> str:
-    """Page-ordered text via PyMuPDF, NFKC-normalized."""
+def pdf_to_text(path: Path, page_breaks: bool = False) -> str:
+    """Page-ordered text via PyMuPDF, NFKC-normalized; pages joined by "\n" or "\f"."""
     import pymupdf
 
     doc = pymupdf.open(path)
     pages = [doc[i].get_text() for i in range(doc.page_count)]
     doc.close()
-    return unicodedata.normalize("NFKC", "\n".join(pages))
+    return unicodedata.normalize("NFKC", ("\f" if page_breaks else "\n").join(pages))
 
 
-def convert_one(path: Path, no_images: bool) -> str:
+def convert_one(path: Path, no_images: bool, page_breaks: bool = False) -> str:
     if path.suffix.lower() == ".pdf":
-        return pdf_to_text(path)
+        return pdf_to_text(path, page_breaks)
     from markitdown import MarkItDown
 
     text = MarkItDown(enable_plugins=False).convert(str(path)).text_content
@@ -65,6 +72,9 @@ def targets(args: list[str]) -> list[Path]:
         if p.is_dir():
             out += [q for q in sorted(p.rglob("*")) if q.suffix.lower() in SUPPORTED]
         elif p.exists():
+            if p.suffix.lower() not in SUPPORTED:
+                print(f"  aviso: {p.suffix or 'sin extension'} no esta en la lista; se intenta con markitdown",
+                      file=sys.stderr)
             out.append(p)
         else:
             print(f"  !! no existe: {a}", file=sys.stderr)
@@ -73,8 +83,17 @@ def targets(args: list[str]) -> list[Path]:
 
 def main() -> int:
     args = sys.argv[1:]
+    if "-h" in args or "--help" in args:
+        print(__doc__)
+        return 0
+    flags = {"--no-images", "--page-breaks"}
+    unknown = [a for a in args if a.startswith("--") and a not in flags]
+    if unknown:
+        print(f"  !! opcion desconocida: {' '.join(unknown)}", file=sys.stderr)
+        return 2
     no_images = "--no-images" in args
-    files = targets([a for a in args if a != "--no-images"])
+    page_breaks = "--page-breaks" in args
+    files = targets([a for a in args if a not in flags])
     if not files:
         print(__doc__)
         return 1
@@ -83,7 +102,7 @@ def main() -> int:
     for f in files:
         out = f.with_suffix(".md")
         try:
-            text = convert_one(f, no_images)
+            text = convert_one(f, no_images, page_breaks)
             out.write_text(text, encoding="utf-8")
             kb_in, kb_out = f.stat().st_size // 1024, out.stat().st_size // 1024
             print(f"  {f}  ->  {out.name}   ({kb_in} KB -> {kb_out} KB)")
