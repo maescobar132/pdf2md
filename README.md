@@ -64,7 +64,11 @@ pdf2md archivo.pdf                    -> archivo.md junto al original
 pdf2md --no-images diapositivas.pptx  -> sin imágenes (solo formatos no PDF)
 pdf2md carpeta\                       -> convierte todo lo soportado, recorriendo subcarpetas
 pdf2md uno.pdf dos.docx tres.xlsx     -> varios archivos
+pdf2md --page-breaks libro.pdf        -> páginas separadas por \f (salto de página) en lugar de \n
+pdf2md --help                         -> ayuda
 ```
+
+Una opción `--` desconocida termina con código 2. Un archivo nombrado explícitamente con una extensión fuera de la lista (por ejemplo `.xml`) se intenta igual con markitdown y el script avisa por la salida de error; al recorrer carpetas solo se toman las extensiones de la lista.
 
 Al terminar, cada archivo imprime su tamaño de entrada y de salida. El código de salida es 1 si algún archivo falló.
 
@@ -84,7 +88,7 @@ En Ubuntu `pdf2md *.pdf` funciona porque bash lo expande.
 - **PDF escaneados:** no hay OCR. Si el PDF es una imagen, el `.md` sale vacío y el script avisa con `ADVERTENCIA: salida vacia`.
 - **Archivos con el mismo nombre:** `informe.pdf` e `informe.docx` en la misma carpeta producen ambos `informe.md`, y el segundo sobrescribe al primero. Un `.md` existente con ese nombre también se sobrescribe sin preguntar.
 - `--no-images` no afecta a los PDF, porque PyMuPDF solo extrae texto.
-- Los PDF se convierten a texto plano con saltos de página, sin encabezados ni tablas de Markdown.
+- Los PDF se convierten a texto plano, sin encabezados ni tablas de Markdown. Por defecto las páginas se unen con `\n`, así que sus límites se pierden; usa `--page-breaks` si los necesitas (por ejemplo, para quitar encabezados o contar páginas).
 
 ## Contenido del repositorio
 
